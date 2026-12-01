@@ -1,0 +1,9 @@
+# Used automatically (BuildKit) for backend/Dockerfile.
+# Ignore everything, then allow only what the backend needs.
+*
+!backend/requirements.txt
+!core/
+!api/
+!forecast/
+**/__pycache__
+**/*.pyc
