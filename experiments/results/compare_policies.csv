@@ -1,0 +1,4 @@
+policy,cost,cost_std,peak_grid_kw,peak_grid_kw_std,solar_use_pct,solar_use_pct_std,overload_slots,overload_slots_std,overload_kwh,overload_kwh_std,missed_deadlines,missed_deadlines_std,unmet_jobs,unmet_jobs_std
+baseline,6.522,1.212,7.196,2.677,56.458,8.615,1.875,2.186,1.989,3.214,0.0,0.0,0.0,0.0
+earliest,7.275,1.483,5.217,0.719,57.018,8.698,0.0,0.0,0.0,0.0,0.0,0.0,0.15,0.427
+cost_aware,5.507,1.229,4.681,1.004,71.252,12.097,0.0,0.0,0.0,0.0,0.0,0.0,0.3,0.648

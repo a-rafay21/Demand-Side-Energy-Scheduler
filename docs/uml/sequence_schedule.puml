@@ -1,0 +1,36 @@
+@startuml sequence_schedule
+title POST /schedule - sequence
+actor Operator
+participant "Streamlit UI" as UI
+participant "FastAPI" as API
+participant Scheduler
+participant MinHeap
+participant "CostAwarePolicy" as Policy
+participant CapacityCalendar as Cal
+participant CostReport
+database SQLite
+
+Operator -> UI : edit jobs, press Schedule
+UI -> API : POST /schedule (jobs, policy, weights)
+API -> API : validate jobs, build SupplyProfile
+API -> Scheduler : run(jobs)
+loop for each job
+  Scheduler -> MinHeap : push((deadline, release, name), job)
+end
+loop heap not empty (earliest deadline first)
+  Scheduler -> MinHeap : pop()
+  Scheduler -> Policy : choose_start(job, calendar)
+  Policy -> Cal : headroom_kw(t) for t in window
+  Policy --> Scheduler : start slot or None
+  alt start found
+    Scheduler -> Cal : commit(job, start)
+  else no feasible slot
+    Scheduler -> Scheduler : record UnmetJob
+  end
+end
+API -> CostReport : evaluate(jobs, schedule)
+CostReport --> API : Metrics
+API -> SQLite : save run
+API --> UI : schedule, unmet, metrics, series
+UI --> Operator : charts, KPIs, unmet-demand warning
+@enduml

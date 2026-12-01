@@ -1,0 +1,4 @@
+forecast,solar_mae_kw,overload_kwh,cost,peak_grid_kw
+seasonal_naive,0.2755,0.0,6.7504,5.0613
+regression,0.279,0.0,6.859,5.0142
+perfect,0.0,0.0,6.8728,5.0677

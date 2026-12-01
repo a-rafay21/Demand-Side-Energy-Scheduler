@@ -1,0 +1,6 @@
+solar_drop,static_overload_kwh,static_cost,static_unmet,static_margin1_overload_kwh,static_margin1_cost,static_margin1_unmet,static_margin2_overload_kwh,static_margin2_cost,static_margin2_unmet,live_replan_overload_kwh,live_replan_cost,live_replan_unmet
+0.0,0.0021,5.5411,0.28,0.0,5.3392,0.6,0.0,4.8086,1.16,0.0021,5.5323,0.28
+0.2,0.0578,6.0771,0.28,0.0,5.8654,0.6,0.0,5.3351,1.16,0.0167,6.0116,0.36
+0.4,0.1537,6.9706,0.28,0.0372,6.7589,0.6,0.0,6.2237,1.16,0.0196,6.8674,0.36
+0.6,0.2936,8.116,0.28,0.115,7.9043,0.6,0.0295,7.3678,1.16,0.0298,7.9209,0.52
+0.8,0.7665,9.4387,0.28,0.4863,9.227,0.6,0.3919,8.6905,1.16,0.0372,9.3775,0.68

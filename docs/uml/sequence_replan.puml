@@ -1,0 +1,35 @@
+@startuml sequence_replan
+title Live replanning with the meter simulator
+participant "MeterSimulator\n(edge device)" as Meter
+participant "Controller\n(dashboard / script)" as Ctl
+participant FastAPI as API
+database SQLite
+participant Scheduler
+participant CapacityCalendar as Cal
+participant CostReport
+
+== Day starts ==
+API -> Scheduler : run(jobs) using forecast
+Scheduler --> API : initial schedule
+
+== Every replan_step slots ==
+Meter -> API : POST /readings (actual solar, usage)
+API -> SQLite : store readings
+Ctl -> API : POST /replan (current schedule, now_slot,\nactual solar so far)
+API -> API : estimate_profile(forecast, actual, now)\npast = metered, future = forecast * observed ratio
+API -> Scheduler : replan(estimated profile, now)
+Scheduler -> Cal : new calendar from estimated profile
+loop jobs with start < now (already started)
+  Scheduler -> Cal : commit(job, start, force=true)
+end
+loop remaining jobs, earliest deadline first
+  alt window still open after now
+    Scheduler -> Cal : policy picks slot, commit
+  else deadline passed
+    Scheduler -> Scheduler : flag as unmet
+  end
+end
+Scheduler --> API : new schedule + unmet list
+API -> CostReport : evaluate against actual supply
+CostReport --> API : Metrics (overload, cost, missed jobs)
+@enduml

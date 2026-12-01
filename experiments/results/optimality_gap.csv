@@ -1,0 +1,5 @@
+jobs,cases,greedy_optimal_pct,mean_cost_gap_pct,max_cost_gap_pct,cases_with_more_unmet
+3,60,98.3,0.003,0.157,0
+4,60,96.7,0.063,2.908,0
+5,60,90.0,0.18,4.702,0
+6,60,86.7,0.166,4.957,0

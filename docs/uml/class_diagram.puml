@@ -1,0 +1,117 @@
+@startuml class_diagram
+title Demand-Side Energy Scheduler - class diagram
+skinparam classAttributeIconSize 0
+
+class ApplianceJob <<frozen dataclass>> {
+  +name: str
+  +power_kw: float
+  +duration_slots: int
+  +release: int
+  +deadline: int
+  +interruptible: bool
+  +energy_kwh: float
+  +latest_start: int
+  +candidate_starts(): range
+}
+
+class SupplyProfile {
+  -solar_kw: tuple[48]
+  -price_per_kwh: tuple[48]
+  -essential_kw: tuple[48]
+  +solar_at(slot): float
+  +price_at(slot): float
+  +essential_at(slot): float
+  +with_solar(values): SupplyProfile
+}
+
+class CapacityCalendar {
+  +grid_limit_kw: float
+  +safety_margin_kw: float
+  -committed: list[48]
+  +headroom_kw(slot): float
+  +grid_draw_kw(slot): float
+  +can_fit(job, start): bool
+  +commit(job, start, force)
+  +release(job, start)
+}
+
+abstract class SchedulingPolicy {
+  +name: str
+  {abstract} +choose_start(job, calendar): int | None
+}
+class EarliestStartPolicy
+class CostAwarePolicy {
+  +cost_weight: float
+  +peak_weight: float
+  +delay_weight: float
+  +use_prefix: bool
+}
+class ExhaustivePolicy <<tests/experiments only>> {
+  +solve(jobs, profile, limit, margin)
+}
+
+class Scheduler {
+  +placed: dict[str,int]
+  +unmet: list[UnmetJob]
+  +run(jobs): Scheduler
+  +replan(new_profile, now_slot): Scheduler
+}
+class UnmetJob {
+  +job: ApplianceJob
+  +reason: str
+}
+
+class MinHeap {
+  +push(key, item)
+  +pop()
+  +peek()
+}
+class PrefixSum {
+  +range_sum(lo, hi): float
+}
+
+class MeterSimulator {
+  +drop: float
+  +noise_std: float
+  +actual_profile(): SupplyProfile
+  +readings(): list
+  +post_readings(api_url)
+}
+
+class CostReport {
+  +evaluate(jobs, schedule): Metrics
+  +slot_series(jobs, schedule): dict
+}
+class Metrics {
+  +cost
+  +peak_grid_kw
+  +solar_use_pct
+  +overload_kwh
+  +missed_jobs
+  +essential_shortfall_kwh
+}
+
+class RegressionForecaster {
+  +fit(history)
+  +predict(history): list[48]
+}
+
+SchedulingPolicy <|-- EarliestStartPolicy
+SchedulingPolicy <|-- CostAwarePolicy
+
+Scheduler o-- CapacityCalendar : holds
+Scheduler o-- SchedulingPolicy : uses
+Scheduler *-- MinHeap : deadline heap
+Scheduler "1" *-- "0..*" UnmetJob
+CapacityCalendar --> SupplyProfile
+CapacityCalendar ..> ApplianceJob
+CostAwarePolicy ..> PrefixSum
+CostAwarePolicy ..> CapacityCalendar
+SchedulingPolicy ..> ApplianceJob
+ExhaustivePolicy ..> CapacityCalendar
+MeterSimulator --> SupplyProfile : actual supply
+MeterSimulator ..> Scheduler : feeds replan()
+CostReport --> SupplyProfile
+CostReport ..> Metrics
+RegressionForecaster ..> SupplyProfile : predicts solar
+@enduml
