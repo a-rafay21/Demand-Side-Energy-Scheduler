@@ -1,0 +1,319 @@
+USER GUIDE - Demand-Side Energy Scheduler
+==========================================
+
+This guide explains how to USE the dashboard and how to READ the results.
+(To install and start the project, see setup.txt and how_to_run.txt.)
+
+
+1. START THE PROJECT
+--------------------
+Terminal 1 (PowerShell):
+    $env:ADMIN_USERNAME="admin"; $env:ADMIN_PASSWORD="change-me-admin"
+    python -m uvicorn api.main:app --port 8000
+Terminal 2:
+    streamlit run frontend/app.py
+Browser:
+    http://localhost:8501
+
+(If Streamlit asks for an email, leave it blank and press Enter.)
+Keep both terminals open while you use the dashboard.
+With Docker instead:  docker compose up --build   (see how_to_run.txt, part E)
+
+
+2. LOG IN OR SIGN UP
+--------------------
+The first page has two tabs.
+
+Log in     For existing accounts.
+           Admin:  username "admin", password "change-me-admin"
+           (unless it was changed - see section 9)
+Sign up    Creates a NEW CUSTOMER account. Username: 3-32 letters, digits or
+           _ . @ - (no spaces). Password: at least 6 characters, typed twice.
+
+After logging in, the sidebar shows your name and role, a "Log out" button and
+"Change my password".
+
+Two kinds of users:
+
+    CUSTOMER                              ADMIN
+    --------                              -----
+    Uses the scheduler (all tabs)         Uses the scheduler too
+    "My history": only OWN runs           "My history": runs of ALL users
+    Cannot open the Admin panel           Admin panel: all users and all data
+    Can change own password               Can change roles and reset passwords
+
+Refreshing the browser page logs you out; just log in again.
+
+
+3. KEY WORDS
+------------
+Slot        A 30-minute block. A day has 48 slots: slot 0 = 00:00, slot 12 = 06:00,
+            slot 24 = 12:00, slot 36 = 18:00, slot 47 = 23:30.
+kW          Power: how hard an appliance pulls at one moment. Limits use kW.
+kWh         Energy: power x time. Cost uses kWh. A 2 kW load for one slot = 1 kWh.
+Grid limit  The most power we may take from the grid at once (default 6 kW).
+Solar       Free power from 06:00 to 18:00 (peak 8 kW around noon). It reduces grid use.
+Essential   Lighting: 1.5 kW from 06:00 to 22:00, 1.0 kW at night. It always runs
+            and is never cut to save money.
+Price       0.30 per kWh from 17:00 to 22:00 (peak), 0.12 per kWh at other times.
+Flexible    Appliances that can be moved in time (water heater, EV charger...).
+Release     Earliest slot a job may start.
+Deadline    Slot by which the job must be finished. A job fills slots
+            [start, start + duration), and start + duration must be <= deadline.
+Unmet       A job that could not be placed without breaking a rule. It is flagged,
+            never hidden.
+Run         One saved result (Schedule, Simulate or Replan), stored under your name.
+
+
+4. ADDING JOBS
+--------------
+At the top of the "Jobs" section choose how to add jobs.
+
+a) Enter manually (no file needed)
+    Fill in the form and press "Add job":
+        Appliance / job name   e.g. water_heater (must be unique)
+        Power (kW)             0.1 to 20
+        Runs for (hours)       0.5 to 24 (in half hours)
+        Can start from         earliest start time
+        Must finish by         latest finish time
+    "Fill with sample jobs"    loads 4 example jobs
+    "Clear all jobs"           removes everything
+    "Remove jobs" + "Remove selected"   removes chosen jobs
+    "Save these jobs as CSV"   downloads your list as my_jobs.csv (you can upload
+                               it again later)
+
+b) Upload CSV
+    "Download empty CSV template" gives jobs_template.csv with the right columns.
+    Columns: name | power_kw | duration_slots | release | deadline
+    Example row:   ev_charger | 3.0 | 8 | 2 | 30
+    Meaning:       needs 3 kW for 8 slots (4 hours), may start from slot 2,
+                   must be finished by slot 30.
+    Example file:  data/sample_jobs.csv
+    After uploading you can edit cells, add rows (empty row at the bottom) and
+    delete rows (select and press Delete). Extra columns are ignored; a missing
+    column gives a red error.
+
+Rules: names must be unique; the window (deadline - release) must be at least as long
+as the duration; slots are 0 to 47; deadline can be up to 48.
+If you break a rule, a red message appears and nothing is scheduled.
+
+
+5. THE SIDEBAR SETTINGS
+-----------------------
+Policy
+    cost_aware   Best choice. Picks the start slot with the lowest weighted score.
+    earliest     Starts each job at the first slot where it fits.
+    baseline     Naive "start at the cheapest price" and ignores capacity. It is the
+                 comparison point and may overload the grid.
+
+Grid limit (kW)       Maximum power from the grid. Lower it to see more unmet jobs.
+Safety margin (kW)    Capacity deliberately kept free to absorb forecast errors.
+                      More margin = safer, but more jobs may stay unmet.
+
+Stakeholder weights (cost_aware only)
+    Cost            Higher = care more about cheap energy and using solar.
+    Peak smoothing  Higher = spread load out, lower grid peaks (may cost a bit more).
+    Waiting time    Higher = start jobs sooner.
+
+Weather
+    Forecast cloud noise  Random cloud effect on the forecast (0 = clear sky).
+    Seed                  Same seed = same weather. Change it for a different day.
+
+
+6. TAB BY TAB
+-------------
+TAB 1: Schedule
+    Press "Schedule". The run is saved under your name.
+    - Five numbers: Cost, Peak grid draw, Solar used %, Over grid limit (kWh),
+      Missed deadlines.
+    - Green message = all jobs placed. Yellow warning = some demand is unmet, with a
+      table of which jobs and how many kWh.
+    - Stacked bar chart: one bar per slot. Grey = lighting, colours = jobs,
+      yellow line = solar, red dashed line = grid limit.
+    - Table of start times, and "Download schedule CSV" (schedule.csv with job,
+      start time and start slot).
+
+    How to read the chart: the grid only supplies what is ABOVE the yellow solar line,
+    and that must stay below the red limit (plus solar). Good schedules put big jobs
+    under the yellow line (free solar) and avoid the 17:00-22:00 expensive tariff.
+
+TAB 2: Compare policies
+    Press the button. A table shows baseline, earliest and cost_aware side by side
+    for the same jobs. Look at "cost", "peak_grid_kw", "solar_use_pct" and
+    "overload_kwh". This is the baseline-vs-improved comparison for your report.
+    (Compare results are not saved.)
+
+TAB 3: Forecast error & replanning
+    Tests what happens when the real sun is weaker than forecast.
+    - "Real solar below forecast": 0.4 means 40% less sun than predicted.
+    - "Meter noise": random variation in the meter readings.
+    - "Replan every": how often the system re-checks and replans (in slots).
+    Press "Simulate meter and replan" (needs earliest or cost_aware). Two boxes appear:
+      Static plan on real supply      plan made once, never updated
+      Live replanning on real supply  unstarted jobs re-planned as meter data arrives
+    Compare "overload_kwh" in both. Live replanning should be equal or lower.
+    The line chart shows forecast vs real solar, and the grid-draw chart shows both
+    plans against the grid limit.
+    If jobs are left unmet after replanning, a warning says how many.
+
+TAB 4: Solar forecast
+    Press "Forecast tomorrow". Compares two forecasts of tomorrow's solar from
+    synthetic history: seasonal-naive ("same as yesterday") and a regression model.
+    MAE is the average error in kW (lower is better).
+
+TAB 5: My history
+    Shows your saved runs (press "Refresh" after a new Schedule/Simulate).
+    Customer: only your own saved runs. Other customers never see them.
+    Admin:    the runs of all users (the "user" column says whose run it is).
+    Click a row to open that run (same view as the admin panel, see section 7).
+
+
+7. ADMIN PANEL (admin only)
+---------------------------
+Log in as admin and choose "Admin panel" under "Panel" in the sidebar.
+("Scheduler" takes you back to the normal screens.)
+
+Top row       Users, Customers, Saved runs, Total cost of all runs, Meter readings.
+
+"All runs (input and output)" tab
+              Every saved run: id, time, user, kind, policy, number of jobs, cost,
+              peak. "Show runs of" filters by one user ("anonymous" = runs made
+              through the API without logging in, e.g. the load test).
+              "Download this list as CSV" saves the list as all_runs.csv.
+
+              CLICK A ROW to see that run in full:
+              INPUT  (what the customer entered)
+                  - their jobs: name, power, hours, can start from, must finish by
+                  - their settings: policy, grid limit, safety margin, the three
+                    weights, cloud noise, seed (and for simulations: real solar
+                    below forecast, meter noise, replan every)
+              OUTPUT (what the scheduler gave back)
+                  - Schedule / replan runs: Cost, Peak grid draw, Solar used,
+                    Over grid limit, Missed deadlines; when each job starts and
+                    ends; the load chart (same as the customer saw)
+                  - Simulate runs: static plan vs live replanning results, both
+                    sets of start times and the grid-draw chart
+                  - which jobs could not be scheduled, if any
+              "Download this run (JSON)" saves everything about that run.
+
+"Users" tab   Table of every account: id, username, role, number of runs, created.
+              "Change a user's role"     make a customer admin, or back to customer
+                                         (you cannot remove your own admin role)
+              "Reset a user's password"  set a new password for someone who forgot it
+
+
+8. TRY THIS (5-minute walkthrough)
+----------------------------------
+ 1. Start both programs and open http://localhost:8501.
+ 2. Sign up as a customer, e.g. "ali" with password "secret123".
+ 3. Click "Fill with sample jobs", then press Schedule in Tab 1. Check the green
+    message.
+ 4. Go to Tab 2 and press the button. Notice the baseline's peak is above the limit
+    and cost_aware is cheapest.
+ 5. In the sidebar, drag Grid limit down to 3. Press Schedule again. Some jobs
+    become unmet and the yellow warning appears. Put it back to 6.
+ 6. Go to Tab 3, set "Real solar below forecast" to 0.6 and press Simulate.
+    Compare the two overload numbers.
+ 7. Add your own job with the form, e.g. name dishwasher, 1.5 kW, 1 hour,
+    start from 18:00, finish by 23:30, and schedule again.
+ 8. Tab 5 "My history" lists your runs. Click one to see its input and output.
+ 9. Log out. Sign up as a second customer "sara" - Tab 5 is empty for her.
+10. Log out. Log in as admin. Open the Admin panel: you see ali and sara, and all
+    of ali's runs. Click one of ali's runs to see exactly which jobs and settings
+    ali used and what result ali got.
+
+
+9. PASSWORDS
+------------
+Change your own password    Sidebar -> "Change my password".
+Customer forgot password    Admin panel -> Users -> "Reset a user's password".
+Admin forgot password       In the project folder run:
+                                python -m api.reset_password admin NewPassword123
+                            With Docker:
+                                docker compose exec backend python -m api.reset_password admin NewPassword123
+
+The admin password "change-me-admin" comes from ADMIN_PASSWORD. It is only used
+the first time the API starts; changing ADMIN_PASSWORD later does nothing. Change
+it in the dashboard instead. Passwords are stored hashed, so they cannot be read
+back from the database - only reset.
+
+
+10. USING IT WITH SEVERAL PEOPLE
+--------------------------------
+Every browser tab has its own login and its own job list, so several people can
+use the dashboard at the same time.
+Other computers on the same network open http://<this-computer-IP>:8501
+(find the IP with "ipconfig" in PowerShell). If it does not open, allow port 8501
+in Windows Firewall. See how_to_run.txt part D.
+
+
+11. DIRECT API USE (optional)
+-----------------------------
+Open http://localhost:8000/docs for an interactive page where you can call every
+endpoint without the dashboard. Useful endpoints:
+    POST /compare        all policies side by side
+    POST /schedule       one policy, full detail
+    POST /simulate       forecast error and replanning
+    GET  /sample         example jobs
+    POST /auth/login     get a token
+    GET  /runs           your saved runs (needs header Authorization: Bearer <token>)
+    GET  /admin/users    all users (admin token only)
+Full list in how_to_run.txt part K.
+
+
+12. COMMON PROBLEMS
+-------------------
+"Cannot reach the API"
+    Terminal 1 is not running. Start the API and refresh the dashboard.
+
+"wrong username or password"
+    Check spelling (usernames are case-sensitive). Customer: ask the admin to reset
+    the password. Admin: use python -m api.reset_password (section 9).
+
+Admin login does not work at all
+    The API was started without ADMIN_PASSWORD, so no admin account was created.
+    Stop Terminal 1 and start it again with the two ADMIN lines (section 1).
+
+"username already taken"
+    Someone already signed up with that name. Choose another one.
+
+"password: String should have at least 6 characters"
+    Passwords need at least 6 characters.
+
+"Your session has ended. Please log in again."
+    You logged out in another tab, your password was changed, or 7 days passed.
+
+"admin only"
+    A customer account tried to open admin data. Ask an admin to change your role.
+
+Red error about a job (e.g. "window too short for the job duration",
+"job names must be unique")
+    Your input breaks a rule (see section 4). The message names the problem.
+
+Everything is unmet
+    The grid limit is too low or the job windows are too tight. Raise the grid limit,
+    widen the time window, or reduce power.
+
+Same result every time
+    Intended. All randomness is seeded, so results are reproducible. Change "Seed"
+    for a different day.
+
+Port already in use
+    Another program uses port 8000 or 8501. Close it, or start on another port, e.g.
+        python -m uvicorn api.main:app --port 8001
+    and set API_URL before starting the dashboard (PowerShell):
+        $env:API_URL = "http://localhost:8001"
+        streamlit run frontend/app.py
+
+
+13. OTHER FILES
+---------------
+summary.txt                    what the project is and its main results
+setup.txt                      installation steps
+how_to_run.txt                 all run commands (app, login, passwords, Docker,
+                               database, tests, experiments, load test, API)
+docs/Solar_Grid_CSV_Logic.pdf  where every solar, grid, cost and CSV calculation is
+                               in the code (with line numbers)
+README.md                      full technical documentation
+docs/REPORT_MATERIAL.md        tables and numbers for writing your report
+data/oods.db                   the database (open it in VS Code with SQLite Viewer)

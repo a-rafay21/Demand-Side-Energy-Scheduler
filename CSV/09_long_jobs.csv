@@ -1,0 +1,6 @@
+name,power_kw,duration_slots,release,deadline
+ev_charger,3,16,0,40
+hall_heating,2,20,14,44
+pool_pump,1,24,8,44
+server_backup,0.6,12,0,48
+slow_cooker,0.4,16,12,40

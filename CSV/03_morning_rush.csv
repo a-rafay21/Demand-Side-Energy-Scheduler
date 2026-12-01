@@ -1,0 +1,7 @@
+name,power_kw,duration_slots,release,deadline
+water_heater,3,4,0,12
+kettle_urn,2,1,12,16
+hall_heating,2.5,6,8,22
+kitchen_oven,2.5,3,14,22
+coffee_machine,1,2,14,20
+laundry,2,3,10,24

@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+streamlit
+pydantic
+pandas
+numpy
+scikit-learn
+mlflow
+matplotlib
+pytest
+pytest-cov
+httpx
+requests
+locust
+sqlalchemy

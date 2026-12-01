@@ -1,0 +1,4 @@
+name,power_kw,duration_slots,release,deadline
+water_heater,3,4,0,20
+laundry,2,3,16,40
+dishwasher,1.5,2,36,48

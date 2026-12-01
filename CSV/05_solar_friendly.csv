@@ -1,0 +1,8 @@
+name,power_kw,duration_slots,release,deadline
+ev_charger,3.5,8,16,36
+water_heater,3,4,18,34
+laundry,2,3,18,36
+tumble_dryer,2.5,3,22,38
+pool_pump,1,8,16,36
+battery_tools,0.8,4,20,34
+dishwasher,1.5,3,22,36

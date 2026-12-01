@@ -1,0 +1,72 @@
+PROJECT SUMMARY
+===============
+
+Title:    Optimized Demand-Side Energy Scheduler
+Course:   CS2021 Object Oriented Data Structures, Fall 2026 (CEP, own proposal)
+Team:     Umair Najeeb (24k-6034), Abdul Rafay (24k-6006), Mohib Ali (24k-6098)
+Section:  3-A
+
+
+WHAT IT DOES
+------------
+A community centre has solar panels, a capped grid connection (6 kW) and several
+flexible appliance jobs (water heating, EV charging, laundry, ...). Essential
+lighting must always run. The system decides WHEN each flexible job should start,
+over 48 half-hour slots in one day, so that:
+
+  - electricity cost is low and grid peaks are avoided
+  - as much solar power as possible is used
+  - every job finishes before its deadline
+  - any demand that cannot be met is clearly flagged (never silently dropped)
+
+It also handles forecast errors: if the real sun is weaker than predicted, it
+replans the jobs that have not started yet.
+
+Links to SDG 7 (Affordable and Clean Energy) and SDG 12 (Responsible Consumption
+and Production).
+
+
+HOW IT WORKS
+------------
+1. Jobs are placed in earliest-deadline-first order using a hand-written min-heap.
+2. For each job, a policy chooses a start slot:
+     baseline    naive: cheapest price window, ignores capacity (for comparison)
+     earliest    earliest slot that fits
+     cost_aware  lowest weighted score of cost, peak load and waiting time
+                 (prefix sums score every window quickly)
+3. A capacity calendar guarantees the grid limit is never exceeded.
+4. A brute-force "exhaustive" solver checks how close the greedy result is to optimal.
+5. A meter simulator (the edge device) produces "real" solar; the scheduler replans
+   the unstarted jobs as that data arrives.
+
+
+MAIN PARTS
+----------
+core/         domain classes, MinHeap, PrefixSum, policies, scheduler, replanning
+forecast/     solar forecasting (seasonal-naive and regression), MLflow, meter simulator
+api/          FastAPI backend + SQLite database
+frontend/     Streamlit dashboard (own Dockerfile + requirements)
+experiments/  experiments, load test, result CSV files
+tests/        69 automated tests (97% coverage)
+docs/         UML diagrams, figures, report material
+Docker files, docker-compose.yml, .github/workflows/ci.yml for DevOps
+
+
+KEY RESULTS (synthetic data, seeded and reproducible)
+------------------------------------------------------
+- cost_aware is about 16% cheaper than the naive baseline and uses 71% of the
+  available solar (baseline: 56%). It never exceeds the grid limit; the baseline does.
+- The greedy policy is within about 5% of the exhaustive optimum on small cases.
+- With real solar 80% below forecast, live replanning cuts energy over the grid limit
+  from 0.77 kWh to 0.04 kWh.
+- The API handles about 240 requests/second at 40 concurrent users (p95 latency
+  240 ms), after a load test exposed and fixed a SQLite bottleneck.
+
+
+KNOWN LIMITATIONS
+-----------------
+- cost_aware leaves more jobs unmet than earliest-start under heavy load.
+- The regression forecaster is only slightly better than the seasonal-naive one.
+- Data is synthetic: results compare algorithms, not real electricity bills.
+- Docker files and the CI workflow were written but not yet built or run.
+- The battery model (stretch goal in the proposal) is not implemented.

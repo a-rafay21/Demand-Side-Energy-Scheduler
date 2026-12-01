@@ -1,0 +1,7 @@
+name,power_kw,duration_slots,release,deadline
+hall_heating,3,6,30,44
+kitchen_oven,2.5,4,32,42
+stage_lighting,2,6,34,46
+dishwasher,1.5,3,40,48
+ev_charger,3,6,34,48
+pa_system,0.5,6,34,46

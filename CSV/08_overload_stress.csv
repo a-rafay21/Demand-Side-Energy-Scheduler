@@ -1,0 +1,9 @@
+name,power_kw,duration_slots,release,deadline
+ev_charger_1,3.5,8,34,44
+ev_charger_2,3.5,8,34,44
+ev_charger_3,3.5,8,34,46
+hall_heating,3,6,34,42
+kitchen_oven,2.5,4,36,42
+water_heater,3,4,36,42
+tumble_dryer,2.5,3,38,44
+stage_lighting,2,6,36,44

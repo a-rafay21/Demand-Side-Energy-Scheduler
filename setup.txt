@@ -1,0 +1,74 @@
+SETUP
+=====
+
+You only need to do this once.
+
+
+1. REQUIREMENTS
+---------------
+- Python 3.11 or newer          check with:  python --version
+- pip (comes with Python)       check with:  pip --version
+- Optional: Docker Desktop      only needed for the Docker way of running
+- Optional: Git                 only needed to commit and push the project
+
+Works on Windows, macOS and Linux. Commands below are the same everywhere unless noted.
+
+
+2. OPEN A TERMINAL IN THE PROJECT FOLDER
+----------------------------------------
+Windows example:
+    cd C:\Users\muham\Desktop\Arsalan
+
+You should see folders named core, api, ui, forecast, tests when you list the files.
+
+
+3. (RECOMMENDED) CREATE A VIRTUAL ENVIRONMENT
+---------------------------------------------
+This keeps the project's libraries separate from the rest of your computer.
+
+Windows (PowerShell):
+    python -m venv .venv
+    .venv\Scripts\Activate.ps1
+
+macOS / Linux:
+    python -m venv .venv
+    source .venv/bin/activate
+
+If PowerShell blocks the activate script, run this once, then try again:
+    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+
+4. INSTALL THE LIBRARIES
+------------------------
+    pip install -r requirements.txt
+
+This installs: fastapi, uvicorn, streamlit, pydantic, pandas, numpy, scikit-learn,
+mlflow, matplotlib, pytest, pytest-cov, httpx, requests, locust, sqlalchemy.
+It can take a few minutes (mlflow and scikit-learn are large).
+
+
+5. CHECK THAT EVERYTHING WORKS
+------------------------------
+    pytest
+
+Expected result: "69 passed". If you see that, setup is complete.
+
+
+6. OPTIONAL: GIT
+----------------
+    git init
+    git add .
+    git commit -m "Initial project"
+
+Each team member should commit under their own name. The commit history is part
+of the grading.
+
+
+TROUBLESHOOTING
+---------------
+- "python is not recognized"      Reinstall Python and tick "Add Python to PATH".
+- "No module named ..."           The virtual environment is not active, or step 4
+                                  did not finish. Activate it and repeat step 4.
+- pip install is very slow        Normal for the first time. Wait for it to finish.
+- Port 8000 or 8501 already used  Close the other program, or choose another port
+                                  (see how_to_run.txt).

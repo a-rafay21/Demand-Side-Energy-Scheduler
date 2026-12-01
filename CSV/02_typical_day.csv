@@ -1,0 +1,6 @@
+name,power_kw,duration_slots,release,deadline
+water_heater,3,4,0,16
+ev_charger,3,8,2,30
+laundry,2,3,10,40
+kitchen_oven,2.5,2,14,36
+dishwasher,1.5,3,38,48

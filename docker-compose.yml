@@ -1,0 +1,55 @@
+# One command starts everything:  docker compose up --build
+#   Backend API  http://localhost:8000/docs
+#   Frontend     http://localhost:8501
+#   MLflow       http://localhost:5000
+#
+# Backend and frontend are separate images with separate Dockerfiles:
+#   backend/Dockerfile   (FastAPI: core/, api/, forecast/)
+#   frontend/Dockerfile  (Streamlit: frontend/ only, talks to the backend over HTTP)
+# Start only one of them with e.g.:  docker compose up --build backend
+#
+# Multiple users: open http://<this-computer-ip>:8501 from other machines.
+#   Customers press "Sign up", then see only their own saved runs.
+#   Admin logs in with ADMIN_USERNAME / ADMIN_PASSWORD below and sees all users' data.
+# The backend runs WEB_CONCURRENCY worker processes so requests are handled in parallel.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: sqlite:////app/data/oods.db
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      # First admin account, created when the API starts. CHANGE THIS PASSWORD.
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: change-me-admin
+      WEB_CONCURRENCY: "4"      # API worker processes (more users at once). About 1 per CPU core.
+    volumes:
+      - api-data:/app/data
+    depends_on:
+      - mlflow
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://backend:8000
+    depends_on:
+      - backend
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+
+volumes:
+  api-data:
+  mlflow-data:

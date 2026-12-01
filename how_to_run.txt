@@ -1,0 +1,223 @@
+HOW TO RUN
+==========
+
+Do setup.txt first. Run all commands from the project folder.
+Use TWO terminal windows for the app: one for the API (backend), one for the
+dashboard (frontend).
+
+
+A. RUN THE APP (normal way)
+---------------------------
+Terminal 1 - start the backend API.
+The two ADMIN settings create the admin account the first time the API starts.
+
+    PowerShell:
+        $env:ADMIN_USERNAME="admin"; $env:ADMIN_PASSWORD="change-me-admin"
+        python -m uvicorn api.main:app --port 8000
+
+    Git Bash / Linux / Mac:
+        ADMIN_USERNAME=admin ADMIN_PASSWORD=change-me-admin python -m uvicorn api.main:app --port 8000
+
+    Wait for "Application startup complete".
+    API documentation page:  http://localhost:8000/docs
+
+Terminal 2 - start the dashboard:
+    streamlit run frontend/app.py
+
+    It opens http://localhost:8501 in your browser.
+    (If Streamlit asks for an email, leave it blank and press Enter.)
+
+To stop either program: press Ctrl+C in its terminal.
+If the dashboard says it cannot reach the API, Terminal 1 is not running.
+
+
+B. LOG IN (admin and customers)
+-------------------------------
+Everyone sees a "Log in" / "Sign up" page first.
+
+Admin
+    Username: admin
+    Password: change-me-admin
+    (these are the ADMIN_USERNAME / ADMIN_PASSWORD values from step A, or from
+     docker-compose.yml lines 26-27 when you use Docker)
+    After logging in, the sidebar has "Panel":
+        Admin panel   all users, all saved runs, totals, change roles,
+                      reset passwords, download all runs as CSV.
+                      Click any run to see the customer's INPUT (jobs and
+                      settings) and OUTPUT (results, start times, chart).
+        Scheduler     the normal scheduling screens; "My history" shows ALL runs
+
+Customer
+    Open the "Sign up" tab, choose a username (3-32 letters, digits, _ . @ -) and a
+    password (at least 6 characters). New accounts are always customers.
+    A customer sees the scheduler and "My history" with ONLY their own runs.
+
+Make someone an admin
+    Admin panel -> Users -> "Change a user's role".
+
+Refreshing the browser page logs you out (log in again). A login lasts at most 7 days.
+
+
+C. CHANGE PASSWORDS
+-------------------
+Your own password (admin or customer)
+    Sidebar -> "Change my password". Enter the current one and the new one twice.
+
+A customer forgot their password
+    Admin -> Admin panel -> Users -> "Reset a user's password".
+    Then tell the customer the new password.
+
+Admin password forgotten (works while the API is running too)
+    python -m api.reset_password admin NewPassword123
+    With Docker:
+    docker compose exec backend python -m api.reset_password admin NewPassword123
+
+IMPORTANT: ADMIN_PASSWORD is only used the FIRST time, to create the admin account.
+Changing it later does NOT change the password. Use one of the ways above.
+Change "change-me-admin" to your own password before other people use the app.
+
+Passwords are stored hashed (scrambled), so nobody can read them from the database.
+After a password change, that user is logged out everywhere.
+
+
+D. MULTIPLE USERS AT THE SAME TIME
+----------------------------------
+Each browser tab has its own login and its own jobs, so many people can use the
+dashboard at once.
+
+Let other computers on the same network use it:
+    1. Find this computer's IP address (PowerShell: ipconfig -> "IPv4 Address",
+       e.g. 192.168.1.20).
+    2. Others open  http://192.168.1.20:8501  in their browser.
+    3. If it does not open, allow Python / port 8501 in Windows Firewall.
+
+More speed for many users: run the API with several worker processes
+    python -m uvicorn api.main:app --port 8000 --workers 4
+(Docker already does this: WEB_CONCURRENCY: "4" in docker-compose.yml.)
+
+
+E. RUN WITH DOCKER (one command, needs Docker Desktop)
+-------------------------------------------------------
+    docker compose up --build
+
+    Backend and frontend are separate images:
+        backend/Dockerfile    FastAPI backend (core/, api/, forecast/)
+        frontend/Dockerfile   Streamlit dashboard (only frontend/)
+        Dockerfile.mlflow     MLflow tracking server
+    Start only one of them:  docker compose up --build backend
+
+    API        http://localhost:8000/docs
+    Dashboard  http://localhost:8501
+    MLflow     http://localhost:5000
+
+    Settings in docker-compose.yml (backend):
+        ADMIN_USERNAME / ADMIN_PASSWORD   first admin account
+        WEB_CONCURRENCY                   number of API worker processes
+
+Stop with Ctrl+C, then:  docker compose down
+(Note: the Docker files were written but not yet tested. If the build fails,
+ use way A and tell your teammate / instructor what error you got.)
+
+
+F. LOOK INSIDE THE DATABASE
+---------------------------
+The database is one file:  data/oods.db  (SQLite)
+
+In VS Code (the "SQLite Viewer" extension is installed): click data/oods.db.
+Tables:
+    users            usernames, roles (password_hash is scrambled)
+    sessions         who is logged in right now
+    runs             every saved run and which user saved it
+    meter_readings   meter data sent to /readings
+The users and sessions tables appear after the new API has started once.
+
+With Docker the database is inside the container. Copy it out first:
+    docker compose cp backend:/app/data/oods.db ./data/docker_oods.db
+then click data/docker_oods.db.
+
+SQLite Viewer only shows data. To edit rows use "DB Browser for SQLite".
+
+
+G. RUN THE TESTS
+----------------
+    pytest
+    pytest --cov=core --cov=api --cov=forecast --cov-report=term-missing
+
+Expected: 74 passed, about 94% coverage.
+
+
+H. REPRODUCE THE EXPERIMENT RESULTS
+-----------------------------------
+Each command prints results, writes CSV files to experiments/results/ and
+figures to docs/figures/.
+
+    python experiments/exp_compare.py        baseline vs earliest vs cost_aware
+    python experiments/exp_optimality.py     greedy vs exhaustive optimum
+    python experiments/exp_runtime.py        runtime vs input size
+    python experiments/exp_sensitivity.py    grid limit, load, weights, forecast error
+    python experiments/exp_forecast.py       forecast quality vs schedule quality
+    python experiments/make_architecture_diagram.py
+
+exp_runtime.py and exp_sensitivity.py take a minute or two.
+
+
+I. LOAD TEST (API must be running, Terminal 1 from step A)
+---------------------------------------------------------
+    python experiments/load_test.py
+
+Prints throughput and p95 latency for 1 to 40 simultaneous users and saves
+experiments/results/load_test.csv and docs/figures/fig_load_test.png.
+(The load test does not log in; its runs are saved as "anonymous", which only
+ the admin can see.)
+
+Optional Locust version:
+    locust -f experiments/locustfile.py --host http://localhost:8000
+    then open http://localhost:8089
+
+
+J. MLFLOW (forecast model tracking)
+-----------------------------------
+Train and log 3 forecast runs:
+    python -m forecast.track
+
+View them:
+    mlflow ui --backend-store-uri sqlite:///mlflow.db
+    then open http://localhost:5000
+
+
+K. USE THE API DIRECTLY (optional)
+----------------------------------
+With the API running, open http://localhost:8000/docs and try the endpoints in the
+browser, or use curl:
+
+    curl http://localhost:8000/health
+    curl http://localhost:8000/sample
+
+Log in and use the token (needed for /runs and /admin/...):
+    curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json" -d "{\"username\":\"admin\",\"password\":\"change-me-admin\"}"
+    -> copy the "token" value, then:
+    curl http://localhost:8000/admin/users -H "Authorization: Bearer <token>"
+On the /docs page: call /auth/login, copy the token, and send it as the header
+"Authorization: Bearer <token>".
+
+Endpoints
+    Open to everyone:   /health /sample /validate /schedule /compare /simulate
+                        /replan /readings /forecast
+    Log in / account:   /auth/signup /auth/login /auth/logout /auth/me
+                        /auth/change-password
+    Logged-in users:    /runs /runs/{id} /runs/{id}/series
+                        (customer: own runs, admin: all runs)
+    Admin only:         /admin/stats /admin/users /admin/runs
+                        /admin/users/{name}/role /admin/users/{name}/password
+
+
+L. MORE INFORMATION
+-------------------
+guide.txt                     how to use the dashboard and read the results
+summary.txt                   what the project is and its main results
+README.md                     full documentation
+docs/Solar_Grid_CSV_Logic.pdf where the solar, grid, cost and CSV logic is in the
+                              code (file and line numbers)
+docs/REPORT_MATERIAL.md       all tables and numbers for writing your report
+docs/uml/                     UML diagrams (paste into plantuml.com to view)
+docs/figures/                 all plots and the architecture diagram
